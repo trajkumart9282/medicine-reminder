@@ -5,7 +5,10 @@ import { migrateDb } from "../db/schema";
 export default function RootLayout() {
   return (
     <SQLiteProvider databaseName="medicines.db" onInit={migrateDb}>
-      <Stack />
+      <Stack>
+        <Stack.Screen name="index" options={{ title: "My Medicines" }} />
+        <Stack.Screen name="add" options={{ title: "Add Medicine" }} />
+      </Stack>
     </SQLiteProvider>
   );
 }
