@@ -1,51 +1,51 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { useRouter } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
-import { useState } from "react";
+import { useState } from 'react';
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-} from "react-native";
-import { addMedicine } from "../db/medicines";
-import { parseISODate, toISODate } from "../utils/medicine";
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { addMedicine } from '../db/medicines';
+import { addSchedule } from '../db/schedules';
+import { scheduleDoseReminder, setupNotifications } from '../services/notifications';
+import { formatTime12, parseISODate, toHHmm, toISODate } from '../utils/medicine';
 
 export default function AddMedicine() {
   const db = useSQLiteContext();
   const router = useRouter();
 
-  const [name, setName] = useState("");
-  const [dose, setDose] = useState("");
-  const [stock, setStock] = useState("");
-  const [threshold, setThreshold] = useState("5");
+  const [name, setName] = useState('');
+  const [dose, setDose] = useState('');
+  const [stock, setStock] = useState('');
+  const [threshold, setThreshold] = useState('5');
   const [expiry, setExpiry] = useState<string | null>(null);
-  const [notes, setNotes] = useState("");
-  const [showPicker, setShowPicker] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [times, setTimes] = useState<string[]>([]);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
 
   const save = async () => {
     if (!name.trim() || !dose.trim()) {
-      Alert.alert("Missing info", "Please enter the medicine name and dose.");
+      Alert.alert('Missing info', 'Please enter the medicine name and dose.');
       return;
     }
 
-    const stockNum = parseInt(stock || "0", 10);
-    const thresholdNum = parseInt(threshold || "0", 10);
-    if (
-      isNaN(stockNum) ||
-      stockNum < 0 ||
-      isNaN(thresholdNum) ||
-      thresholdNum < 0
-    ) {
-      Alert.alert("Invalid number", "Stock and alert level must be 0 or more.");
+    const stockNum = parseInt(stock || '0', 10);
+    const thresholdNum = parseInt(threshold || '0', 10);
+    if (isNaN(stockNum) || stockNum < 0 || isNaN(thresholdNum) || thresholdNum < 0) {
+      Alert.alert('Invalid number', 'Stock and alert level must be 0 or more.');
       return;
     }
 
-    await addMedicine(db, {
+    const id = await addMedicine(db, {
       profile_id: 1,
       name: name.trim(),
       dose: dose.trim(),
@@ -55,13 +55,29 @@ export default function AddMedicine() {
       notes: notes.trim() || null,
     });
 
+    if (times.length > 0) {
+      const allowed = await setupNotifications();
+      for (const t of times) {
+        const notificationId = allowed
+          ? await scheduleDoseReminder(name.trim(), dose.trim(), t)
+          : null;
+        await addSchedule(db, id, t, notificationId);
+      }
+      if (!allowed) {
+        Alert.alert(
+          'Notifications are off',
+          'The medicine was saved, but reminders will not ring until you allow notifications in your phone settings.'
+        );
+      }
+    }
+
     router.back();
   };
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.label}>Medicine name *</Text>
@@ -98,9 +114,9 @@ export default function AddMedicine() {
         />
 
         <Text style={styles.label}>Expiry date</Text>
-        <Pressable style={styles.input} onPress={() => setShowPicker(true)}>
-          <Text style={{ fontSize: 18, color: expiry ? "#111" : "#888" }}>
-            {expiry ?? "Tap to choose a date"}
+        <Pressable style={styles.input} onPress={() => setShowDatePicker(true)}>
+          <Text style={{ fontSize: 18, color: expiry ? '#111' : '#888' }}>
+            {expiry ?? 'Tap to choose a date'}
           </Text>
         </Pressable>
         {expiry && (
@@ -109,20 +125,50 @@ export default function AddMedicine() {
           </Pressable>
         )}
 
-        {showPicker && (
+        {showDatePicker && (
           <DateTimePicker
             value={expiry ? parseISODate(expiry) : new Date()}
             mode="date"
             onChange={(event, date) => {
-              setShowPicker(false);
-              if (event.type === "set" && date) setExpiry(toISODate(date));
+              setShowDatePicker(false);
+              if (event.type === 'set' && date) setExpiry(toISODate(date));
+            }}
+          />
+        )}
+
+        <Text style={styles.label}>Reminder times (every day)</Text>
+        <View style={styles.timeRow}>
+          {times.map((t) => (
+            <Pressable
+              key={t}
+              style={styles.timeChip}
+              onPress={() => setTimes(times.filter((x) => x !== t))}
+            >
+              <Text style={styles.timeChipText}>{formatTime12(t)}  ✕</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable style={styles.addTimeBtn} onPress={() => setShowTimePicker(true)}>
+          <Text style={styles.addTimeText}>+ Add reminder time</Text>
+        </Pressable>
+
+        {showTimePicker && (
+          <DateTimePicker
+            value={new Date()}
+            mode="time"
+            onChange={(event, date) => {
+              setShowTimePicker(false);
+              if (event.type === 'set' && date) {
+                const t = toHHmm(date);
+                if (!times.includes(t)) setTimes([...times, t].sort());
+              }
             }}
           />
         )}
 
         <Text style={styles.label}>Notes (optional)</Text>
         <TextInput
-          style={[styles.input, { height: 90, textAlignVertical: "top" }]}
+          style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -139,22 +185,38 @@ export default function AddMedicine() {
 
 const styles = StyleSheet.create({
   container: { padding: 20, paddingBottom: 60 },
-  label: { fontSize: 16, fontWeight: "600", marginTop: 16, marginBottom: 6 },
+  label: { fontSize: 16, fontWeight: '600', marginTop: 16, marginBottom: 6 },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: '#ccc',
     borderRadius: 10,
     padding: 14,
     fontSize: 18,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
   },
-  clear: { color: "#c0392b", marginTop: 6, fontSize: 15 },
+  clear: { color: '#c0392b', marginTop: 6, fontSize: 15 },
+  timeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  timeChip: {
+    backgroundColor: '#e8f0ff',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  timeChipText: { fontSize: 17, color: '#1f4fb8', fontWeight: '600' },
+  addTimeBtn: {
+    borderWidth: 1,
+    borderColor: '#2f6fed',
+    borderRadius: 10,
+    padding: 14,
+    alignItems: 'center',
+  },
+  addTimeText: { color: '#2f6fed', fontSize: 17, fontWeight: '600' },
   saveBtn: {
-    backgroundColor: "#2f6fed",
+    backgroundColor: '#2f6fed',
     padding: 16,
     borderRadius: 12,
     marginTop: 28,
-    alignItems: "center",
+    alignItems: 'center',
   },
-  saveText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  saveText: { color: '#fff', fontSize: 18, fontWeight: '700' },
 });

@@ -30,3 +30,18 @@ export function getExpiryStatus(expiry: string | null): {
   if (days <= 30) return { status: "soon", days };
   return { status: "ok", days };
 }
+
+// Date -> 'HH:mm' (24-hour, for storing)
+export function toHHmm(d: Date): string {
+  const h = String(d.getHours()).padStart(2, "0");
+  const m = String(d.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+// 'HH:mm' -> '8:05 PM' (for showing)
+export function formatTime12(t: string): string {
+  const [h, m] = t.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}

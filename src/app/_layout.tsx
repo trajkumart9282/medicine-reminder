@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { migrateDb } from "../db/schema";
+import "../services/notifications";
 
 export default function RootLayout() {
   return (

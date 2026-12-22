@@ -1,0 +1,65 @@
+import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () =>
+    ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }) as Notifications.NotificationBehavior,
+});
+
+export async function setupNotifications(): Promise<boolean> {
+  if (Platform.OS === "android") {
+    try {
+      await Notifications.setNotificationChannelAsync("doses", {
+        name: "Dose reminders",
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: "#2F6FED",
+        sound: "default",
+        enableVibrate: true,
+        showBadge: false,
+      });
+    } catch (e) {
+      console.warn("Could not create notification channel", e);
+    }
+  }
+
+  const current = await Notifications.getPermissionsAsync();
+  let status = current.status;
+  if (status !== "granted") {
+    status = (await Notifications.requestPermissionsAsync()).status;
+  }
+  return status === "granted";
+}
+
+export async function scheduleDoseReminder(
+  medicineName: string,
+  dose: string,
+  time: string,
+): Promise<string> {
+  const [hour, minute] = time.split(":").map(Number);
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Time for your medicine",
+      body: `${medicineName} · ${dose}`,
+      sound: true,
+    },
+    trigger: {
+      type: "daily",
+      hour,
+      minute,
+      channelId: "doses",
+    } as Notifications.NotificationTriggerInput,
+  });
+}
+
+export async function cancelReminders(ids: string[]) {
+  for (const id of ids) {
+    await Notifications.cancelScheduledNotificationAsync(id);
+  }
+}
