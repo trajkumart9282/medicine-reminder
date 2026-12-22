@@ -10,7 +10,11 @@ import {
   View,
 } from "react-native";
 import { getTodayDoses, markDose, undoDose, type TodayDose } from "../db/doses";
-import { deleteMedicine, getMedicines } from "../db/medicines";
+import {
+  deleteMedicine,
+  getExpiryNotificationIds,
+  getMedicines,
+} from "../db/medicines";
 import { getNotificationIds, getTimesForProfile } from "../db/schedules";
 import { cancelReminders } from "../services/notifications";
 import { type Medicine } from "../types";
@@ -75,6 +79,7 @@ export default function Home() {
         onPress: async () => {
           const ids = await getNotificationIds(db, m.id);
           await cancelReminders(ids);
+          await cancelReminders(await getExpiryNotificationIds(db, m.id));
           await deleteMedicine(db, m.id);
           await load();
         },
@@ -205,9 +210,21 @@ export default function Home() {
                 )}
               </View>
 
-              <Pressable onPress={() => confirmDelete(item)}>
-                <Text style={styles.delete}>Delete</Text>
-              </Pressable>
+              <View style={styles.actionRow}>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: "/edit",
+                      params: { id: String(item.id) },
+                    })
+                  }
+                >
+                  <Text style={styles.edit}>Edit / Refill</Text>
+                </Pressable>
+                <Pressable onPress={() => confirmDelete(item)}>
+                  <Text style={styles.delete}>Delete</Text>
+                </Pressable>
+              </View>
             </View>
           );
         }}
@@ -288,6 +305,8 @@ const styles = StyleSheet.create({
   good: { backgroundColor: "#e3f6e8", color: "#1b6b34" },
   warn: { backgroundColor: "#fff1d6", color: "#8a5a00" },
   bad: { backgroundColor: "#fde2e2", color: "#a12626" },
+  actionRow: { flexDirection: "row", gap: 24 },
+  edit: { color: "#2f6fed", fontSize: 16, marginTop: 12, fontWeight: "600" },
   delete: { color: "#c0392b", fontSize: 16, marginTop: 12, fontWeight: "600" },
   fab: {
     position: "absolute",

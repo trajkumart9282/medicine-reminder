@@ -1,6 +1,6 @@
 import { type SQLiteDatabase } from "expo-sqlite";
 
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 export async function migrateDb(db: SQLiteDatabase) {
   await db.execAsync("PRAGMA foreign_keys = ON;");
@@ -52,6 +52,13 @@ export async function migrateDb(db: SQLiteDatabase) {
       INSERT INTO profiles (name) VALUES ('Me');
     `);
     currentVersion = 1;
+  }
+
+  if (currentVersion === 1) {
+    await db.execAsync(
+      "ALTER TABLE medicines ADD COLUMN expiry_notification_ids TEXT;",
+    );
+    currentVersion = 2;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

@@ -63,3 +63,37 @@ export async function cancelReminders(ids: string[]) {
     await Notifications.cancelScheduledNotificationAsync(id);
   }
 }
+
+// One-time reminders at 9:00 AM: 30 days before, 7 days before, and on expiry day
+export async function scheduleExpiryReminders(
+  medicineName: string,
+  expiry: string, // 'YYYY-MM-DD'
+): Promise<string[]> {
+  const [y, m, d] = expiry.split("-").map(Number);
+  const points = [
+    { daysBefore: 30, text: "expires in 30 days" },
+    { daysBefore: 7, text: "expires in 7 days" },
+    { daysBefore: 0, text: "expires today" },
+  ];
+
+  const ids: string[] = [];
+  for (const p of points) {
+    const when = new Date(y, m - 1, d - p.daysBefore, 9, 0, 0);
+    if (when.getTime() <= Date.now()) continue; // already in the past
+
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Medicine expiry",
+        body: `${medicineName} ${p.text}.`,
+        sound: true,
+      },
+      trigger: {
+        type: "date",
+        date: when,
+        channelId: "doses",
+      } as Notifications.NotificationTriggerInput,
+    });
+    ids.push(id);
+  }
+  return ids;
+}

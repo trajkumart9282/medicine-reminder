@@ -9,6 +9,7 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="index" options={{ title: "My Medicines" }} />
         <Stack.Screen name="add" options={{ title: "Add Medicine" }} />
+        <Stack.Screen name="edit" options={{ title: "Edit Medicine" }} />
       </Stack>
     </SQLiteProvider>
   );

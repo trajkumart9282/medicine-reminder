@@ -1,0 +1,297 @@
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
+import {
+  getExpiryNotificationIds,
+  getMedicine,
+  setExpiryNotificationIds,
+  updateMedicine,
+} from "../db/medicines";
+import {
+  addSchedule,
+  deleteSchedulesForMedicine,
+  getNotificationIds,
+  getTimesForMedicine,
+} from "../db/schedules";
+import {
+  cancelReminders,
+  scheduleDoseReminder,
+  scheduleExpiryReminders,
+  setupNotifications,
+} from "../services/notifications";
+import {
+  formatTime12,
+  parseISODate,
+  toHHmm,
+  toISODate,
+} from "../utils/medicine";
+
+export default function EditMedicine() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const medId = Number(id);
+
+  const [loaded, setLoaded] = useState(false);
+  const [name, setName] = useState("");
+  const [dose, setDose] = useState("");
+  const [stock, setStock] = useState("0");
+  const [threshold, setThreshold] = useState("5");
+  const [expiry, setExpiry] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [times, setTimes] = useState<string[]>([]);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const m = await getMedicine(db, medId);
+      if (!m) {
+        router.back();
+        return;
+      }
+      setName(m.name);
+      setDose(m.dose);
+      setStock(String(m.stock));
+      setThreshold(String(m.low_stock_threshold));
+      setExpiry(m.expiry_date);
+      setNotes(m.notes ?? "");
+      setTimes(await getTimesForMedicine(db, medId));
+      setLoaded(true);
+    })();
+  }, [db, medId]);
+
+  const refill = (amount: number) => {
+    const current = parseInt(stock || "0", 10);
+    setStock(String((isNaN(current) ? 0 : current) + amount));
+  };
+
+  const save = async () => {
+    if (!name.trim() || !dose.trim()) {
+      Alert.alert("Missing info", "Please enter the medicine name and dose.");
+      return;
+    }
+    const stockNum = parseInt(stock || "0", 10);
+    const thresholdNum = parseInt(threshold || "0", 10);
+    if (
+      isNaN(stockNum) ||
+      stockNum < 0 ||
+      isNaN(thresholdNum) ||
+      thresholdNum < 0
+    ) {
+      Alert.alert("Invalid number", "Stock and alert level must be 0 or more.");
+      return;
+    }
+
+    // 1. Cancel every old reminder for this medicine
+    const oldIds = [
+      ...(await getNotificationIds(db, medId)),
+      ...(await getExpiryNotificationIds(db, medId)),
+    ];
+    await cancelReminders(oldIds);
+    await deleteSchedulesForMedicine(db, medId);
+
+    // 2. Save the changes
+    await updateMedicine(db, medId, {
+      name: name.trim(),
+      dose: dose.trim(),
+      stock: stockNum,
+      low_stock_threshold: thresholdNum,
+      expiry_date: expiry,
+      notes: notes.trim() || null,
+    });
+
+    // 3. Schedule the new reminders
+    const allowed =
+      times.length > 0 || expiry ? await setupNotifications() : false;
+
+    for (const t of times) {
+      const nid = allowed
+        ? await scheduleDoseReminder(name.trim(), dose.trim(), t)
+        : null;
+      await addSchedule(db, medId, t, nid);
+    }
+
+    const expiryIds =
+      allowed && expiry
+        ? await scheduleExpiryReminders(name.trim(), expiry)
+        : [];
+    await setExpiryNotificationIds(db, medId, expiryIds);
+
+    router.back();
+  };
+
+  if (!loaded) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <Text style={{ fontSize: 18, color: "#666" }}>Loading…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.label}>Medicine name *</Text>
+        <TextInput style={styles.input} value={name} onChangeText={setName} />
+
+        <Text style={styles.label}>Dose *</Text>
+        <TextInput style={styles.input} value={dose} onChangeText={setDose} />
+
+        <Text style={styles.label}>Tablets in stock</Text>
+        <TextInput
+          style={styles.input}
+          value={stock}
+          onChangeText={setStock}
+          keyboardType="number-pad"
+        />
+        <View style={styles.refillRow}>
+          {[10, 30, 60].map((n) => (
+            <Pressable
+              key={n}
+              style={styles.refillBtn}
+              onPress={() => refill(n)}
+            >
+              <Text style={styles.refillText}>+{n}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={styles.label}>Warn me when stock is at or below</Text>
+        <TextInput
+          style={styles.input}
+          value={threshold}
+          onChangeText={setThreshold}
+          keyboardType="number-pad"
+        />
+
+        <Text style={styles.label}>Expiry date</Text>
+        <Pressable style={styles.input} onPress={() => setShowDatePicker(true)}>
+          <Text style={{ fontSize: 18, color: expiry ? "#111" : "#888" }}>
+            {expiry ?? "Tap to choose a date"}
+          </Text>
+        </Pressable>
+        {expiry && (
+          <Pressable onPress={() => setExpiry(null)}>
+            <Text style={styles.clear}>Clear date</Text>
+          </Pressable>
+        )}
+        {showDatePicker && (
+          <DateTimePicker
+            value={expiry ? parseISODate(expiry) : new Date()}
+            mode="date"
+            onChange={(event, date) => {
+              setShowDatePicker(false);
+              if (event.type === "set" && date) setExpiry(toISODate(date));
+            }}
+          />
+        )}
+
+        <Text style={styles.label}>Reminder times (every day)</Text>
+        <View style={styles.timeRow}>
+          {times.map((t) => (
+            <Pressable
+              key={t}
+              style={styles.timeChip}
+              onPress={() => setTimes(times.filter((x) => x !== t))}
+            >
+              <Text style={styles.timeChipText}>{formatTime12(t)} ✕</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable
+          style={styles.addTimeBtn}
+          onPress={() => setShowTimePicker(true)}
+        >
+          <Text style={styles.addTimeText}>+ Add reminder time</Text>
+        </Pressable>
+        {showTimePicker && (
+          <DateTimePicker
+            value={new Date()}
+            mode="time"
+            onChange={(event, date) => {
+              setShowTimePicker(false);
+              if (event.type === "set" && date) {
+                const t = toHHmm(date);
+                if (!times.includes(t)) setTimes([...times, t].sort());
+              }
+            }}
+          />
+        )}
+
+        <Text style={styles.label}>Notes (optional)</Text>
+        <TextInput
+          style={[styles.input, { height: 90, textAlignVertical: "top" }]}
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+        />
+
+        <Pressable style={styles.saveBtn} onPress={save}>
+          <Text style={styles.saveText}>Save changes</Text>
+        </Pressable>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 20, paddingBottom: 60 },
+  label: { fontSize: 16, fontWeight: "600", marginTop: 16, marginBottom: 6 },
+  input: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 10,
+    padding: 14,
+    fontSize: 18,
+    backgroundColor: "#fff",
+  },
+  refillRow: { flexDirection: "row", gap: 10, marginTop: 10 },
+  refillBtn: {
+    backgroundColor: "#e3f6e8",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  refillText: { color: "#1b6b34", fontSize: 17, fontWeight: "700" },
+  clear: { color: "#c0392b", marginTop: 6, fontSize: 15 },
+  timeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  timeChip: {
+    backgroundColor: "#e8f0ff",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  timeChipText: { fontSize: 17, color: "#1f4fb8", fontWeight: "600" },
+  addTimeBtn: {
+    borderWidth: 1,
+    borderColor: "#2f6fed",
+    borderRadius: 10,
+    padding: 14,
+    alignItems: "center",
+  },
+  addTimeText: { color: "#2f6fed", fontSize: 17, fontWeight: "600" },
+  saveBtn: {
+    backgroundColor: "#2f6fed",
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 28,
+    alignItems: "center",
+  },
+  saveText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+});

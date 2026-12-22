@@ -38,3 +38,21 @@ export async function getTimesForProfile(
     profileId,
   );
 }
+
+export async function getTimesForMedicine(
+  db: SQLiteDatabase,
+  medicineId: number,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ time: string }>(
+    "SELECT time FROM schedules WHERE medicine_id = ? ORDER BY time",
+    medicineId,
+  );
+  return rows.map((r) => r.time);
+}
+
+export async function deleteSchedulesForMedicine(
+  db: SQLiteDatabase,
+  medicineId: number,
+) {
+  await db.runAsync("DELETE FROM schedules WHERE medicine_id = ?", medicineId);
+}
