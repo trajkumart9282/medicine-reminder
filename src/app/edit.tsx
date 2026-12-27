@@ -31,6 +31,7 @@ import {
   scheduleExpiryReminders,
   setupNotifications,
 } from "../services/notifications";
+import { scanExpiryFromCamera } from "../services/scanner";
 import {
   formatTime12,
   parseISODate,
@@ -54,6 +55,7 @@ export default function EditMedicine() {
   const [times, setTimes] = useState<string[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -76,6 +78,45 @@ export default function EditMedicine() {
   const refill = (amount: number) => {
     const current = parseInt(stock || "0", 10);
     setStock(String((isNaN(current) ? 0 : current) + amount));
+  };
+
+  const scanExpiry = async () => {
+    try {
+      setScanning(true);
+      const res = await scanExpiryFromCamera();
+      if (!res) return;
+
+      const found = res.date;
+      if (found) {
+        Alert.alert(
+          "Expiry date found",
+          `Detected: ${found}\n\nUse this date?`,
+          [
+            { text: "No", style: "cancel" },
+            { text: "Use it", onPress: () => setExpiry(found) },
+          ],
+        );
+      } else {
+        Alert.alert(
+          "No date found",
+          "Try again with the EXP line close, flat, and well lit, or pick the date by hand.",
+        );
+      }
+    } catch (e: any) {
+      if (e?.message === "CAMERA_DENIED") {
+        Alert.alert(
+          "Camera is off",
+          "Allow camera access in your phone settings to scan.",
+        );
+      } else {
+        Alert.alert(
+          "Scanner not available",
+          "Scanning only works in the development build, not in Expo Go.",
+        );
+      }
+    } finally {
+      setScanning(false);
+    }
   };
 
   const save = async () => {
@@ -186,6 +227,17 @@ export default function EditMedicine() {
             {expiry ?? "Tap to choose a date"}
           </Text>
         </Pressable>
+
+        <Pressable
+          style={styles.scanBtn}
+          onPress={scanExpiry}
+          disabled={scanning}
+        >
+          <Text style={styles.scanText}>
+            {scanning ? "Reading…" : "📷 Scan expiry date"}
+          </Text>
+        </Pressable>
+
         {expiry && (
           <Pressable onPress={() => setExpiry(null)}>
             <Text style={styles.clear}>Clear date</Text>
@@ -261,6 +313,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     backgroundColor: "#fff",
   },
+  scanBtn: {
+    borderWidth: 1,
+    borderColor: "#1e9e4a",
+    borderRadius: 10,
+    padding: 14,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  scanText: { color: "#1e9e4a", fontSize: 17, fontWeight: "600" },
   refillRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   refillBtn: {
     backgroundColor: "#e3f6e8",
