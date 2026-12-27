@@ -42,6 +42,7 @@ export default function AddMedicine() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const scanExpiry = async () => {
     try {
@@ -82,7 +83,7 @@ export default function AddMedicine() {
     }
   };
 
-  const save = async () => {
+  const doSave = async () => {
     if (!name.trim() || !dose.trim()) {
       Alert.alert("Missing info", "Please enter the medicine name and dose.");
       return;
@@ -136,6 +137,22 @@ export default function AddMedicine() {
     }
 
     router.back();
+  };
+
+  // Locks the button while saving and shows a message if anything fails
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await doSave();
+    } catch {
+      Alert.alert(
+        "Something went wrong",
+        "Your changes could not be saved. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -253,8 +270,14 @@ export default function AddMedicine() {
           placeholder="e.g. take after food"
         />
 
-        <Pressable style={styles.saveBtn} onPress={save}>
-          <Text style={styles.saveText}>Save medicine</Text>
+        <Pressable
+          style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
+          onPress={save}
+          disabled={saving}
+        >
+          <Text style={styles.saveText}>
+            {saving ? "Saving…" : "Save medicine"}
+          </Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -281,12 +304,17 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   scanText: { color: "#1e9e4a", fontSize: 17, fontWeight: "600" },
-  clear: { color: "#c0392b", marginTop: 6, fontSize: 15 },
+  clear: {
+    color: "#c0392b",
+    marginTop: 6,
+    paddingVertical: 8,
+    fontSize: 16,
+  },
   timeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   timeChip: {
     backgroundColor: "#e8f0ff",
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 20,
   },
   timeChipText: { fontSize: 17, color: "#1f4fb8", fontWeight: "600" },
@@ -305,5 +333,6 @@ const styles = StyleSheet.create({
     marginTop: 28,
     alignItems: "center",
   },
+  saveBtnDisabled: { opacity: 0.6 },
   saveText: { color: "#fff", fontSize: 18, fontWeight: "700" },
 });

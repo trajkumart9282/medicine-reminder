@@ -56,6 +56,7 @@ export default function EditMedicine() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -73,7 +74,7 @@ export default function EditMedicine() {
       setTimes(await getTimesForMedicine(db, medId));
       setLoaded(true);
     })();
-  }, [db, medId]);
+  }, [db, medId, router]);
 
   const refill = (amount: number) => {
     const current = parseInt(stock || "0", 10);
@@ -119,7 +120,7 @@ export default function EditMedicine() {
     }
   };
 
-  const save = async () => {
+  const doSave = async () => {
     if (!name.trim() || !dose.trim()) {
       Alert.alert("Missing info", "Please enter the medicine name and dose.");
       return;
@@ -172,6 +173,22 @@ export default function EditMedicine() {
     await setExpiryNotificationIds(db, medId, expiryIds);
 
     router.back();
+  };
+
+  // Locks the button while saving and shows a message if anything fails
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await doSave();
+    } catch {
+      Alert.alert(
+        "Something went wrong",
+        "Your changes could not be saved. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!loaded) {
@@ -294,8 +311,14 @@ export default function EditMedicine() {
           multiline
         />
 
-        <Pressable style={styles.saveBtn} onPress={save}>
-          <Text style={styles.saveText}>Save changes</Text>
+        <Pressable
+          style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
+          onPress={save}
+          disabled={saving}
+        >
+          <Text style={styles.saveText}>
+            {saving ? "Saving…" : "Save changes"}
+          </Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -325,17 +348,22 @@ const styles = StyleSheet.create({
   refillRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   refillBtn: {
     backgroundColor: "#e3f6e8",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     borderRadius: 10,
   },
   refillText: { color: "#1b6b34", fontSize: 17, fontWeight: "700" },
-  clear: { color: "#c0392b", marginTop: 6, fontSize: 15 },
+  clear: {
+    color: "#c0392b",
+    marginTop: 6,
+    paddingVertical: 8,
+    fontSize: 16,
+  },
   timeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   timeChip: {
     backgroundColor: "#e8f0ff",
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 20,
   },
   timeChipText: { fontSize: 17, color: "#1f4fb8", fontWeight: "600" },
@@ -354,5 +382,6 @@ const styles = StyleSheet.create({
     marginTop: 28,
     alignItems: "center",
   },
+  saveBtnDisabled: { opacity: 0.6 },
   saveText: { color: "#fff", fontSize: 18, fontWeight: "700" },
 });

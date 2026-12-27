@@ -17,6 +17,7 @@ export async function setupNotifications(): Promise<boolean> {
     try {
       await Notifications.setNotificationChannelAsync("doses", {
         name: "Dose reminders",
+        // eslint-disable-next-line import/namespace
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: "#2F6FED",
@@ -46,7 +47,7 @@ export async function scheduleDoseReminder(
   return Notifications.scheduleNotificationAsync({
     content: {
       title: "Time for your medicine",
-      body: `${medicineName} · ${dose}`,
+      body: `${medicineName} \u00b7 ${dose}`,
       sound: true,
     },
     trigger: {

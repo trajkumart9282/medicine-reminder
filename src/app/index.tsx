@@ -171,6 +171,12 @@ export default function Home() {
             No medicines yet.{"\n"}Tap “+ Add” to create one.
           </Text>
         }
+        ListFooterComponent={
+          <Text style={styles.disclaimer}>
+            This app is a reminder tool and not medical advice. Always follow
+            your doctor’s instructions.
+          </Text>
+        }
         renderItem={({ item }) => {
           const { status, days } = getExpiryStatus(item.expiry_date);
           const lowStock = item.stock <= item.low_stock_threshold;
@@ -247,6 +253,13 @@ const styles = StyleSheet.create({
   },
   muted: { fontSize: 16, color: "#666", marginBottom: 8 },
   empty: { textAlign: "center", marginTop: 40, fontSize: 18, color: "#666" },
+  disclaimer: {
+    textAlign: "center",
+    color: "#777",
+    fontSize: 14,
+    marginTop: 16,
+    marginBottom: 8,
+  },
 
   doseCard: {
     flexDirection: "row",
@@ -264,7 +277,7 @@ const styles = StyleSheet.create({
   takenBtn: {
     backgroundColor: "#1e9e4a",
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 14,
     borderRadius: 10,
     alignItems: "center",
   },
@@ -272,7 +285,7 @@ const styles = StyleSheet.create({
   skipBtn: {
     backgroundColor: "#eceff4",
     paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingVertical: 12,
     borderRadius: 10,
     alignItems: "center",
   },
@@ -281,7 +294,13 @@ const styles = StyleSheet.create({
   doneText: { fontSize: 17, fontWeight: "800" },
   takenColor: { color: "#1b6b34" },
   skippedColor: { color: "#7a7a7a" },
-  undo: { color: "#2f6fed", fontSize: 15, marginTop: 6, fontWeight: "600" },
+  undo: {
+    color: "#2f6fed",
+    fontSize: 16,
+    marginTop: 6,
+    paddingVertical: 6,
+    fontWeight: "600",
+  },
 
   card: {
     backgroundColor: "#fff",
@@ -306,8 +325,20 @@ const styles = StyleSheet.create({
   warn: { backgroundColor: "#fff1d6", color: "#8a5a00" },
   bad: { backgroundColor: "#fde2e2", color: "#a12626" },
   actionRow: { flexDirection: "row", gap: 24 },
-  edit: { color: "#2f6fed", fontSize: 16, marginTop: 12, fontWeight: "600" },
-  delete: { color: "#c0392b", fontSize: 16, marginTop: 12, fontWeight: "600" },
+  edit: {
+    color: "#2f6fed",
+    fontSize: 16,
+    marginTop: 12,
+    paddingVertical: 8,
+    fontWeight: "600",
+  },
+  delete: {
+    color: "#c0392b",
+    fontSize: 16,
+    marginTop: 12,
+    paddingVertical: 8,
+    fontWeight: "600",
+  },
   fab: {
     position: "absolute",
     right: 20,
