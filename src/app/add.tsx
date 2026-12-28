@@ -75,7 +75,7 @@ export default function AddMedicine() {
       } else {
         Alert.alert(
           "Scanner not available",
-          "Scanning only works in the development build, not in Expo Go.",
+          "The scanner could not start on this device. Please pick the date by hand.",
         );
       }
     } finally {
