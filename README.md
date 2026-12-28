@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# Medicine Reminder
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An Android app that helps families keep track of medicines: daily dose reminders, stock tracking, and expiry alerts, with a camera scanner that reads the expiry date from the pack. Everything stays on your phone. There is no account, no server, and no tracking.
 
-## Get started
+> This app is a reminder tool and not medical advice. Always follow your doctor's instructions.
 
-1. Install dependencies
+## Screenshots
 
-   ```bash
-   npm install
-   ```
+| Home                                                                | Add medicine                                                        | Edit / refill                                                           | Expiry scan                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| <img src="docs/screenshots/home.png" width="200" alt="Home screen"> | <img src="docs/screenshots/add.png" width="200" alt="Add medicine"> | <img src="docs/screenshots/edit.png" width="200" alt="Edit and refill"> | <img src="docs/screenshots/scan.png" width="200" alt="Expiry scan"> |
 
-2. Start the app
+## Features
 
-   ```bash
-   npx expo start
-   ```
+- **Daily dose reminders** at one or more times per medicine
+- **Today's doses** with Taken / Skip buttons and Undo
+- **Stock tracking:** each taken dose reduces the stock, with a low-stock warning
+- **Expiry alerts:** notifications 30 days before, 7 days before, and on the day
+- **Expiry scanner:** photograph the pack and the date is read on the device (offline)
+- **Edit and refill** screen with quick +10 / +30 / +60 buttons
+- **Large, high-contrast text** and big buttons, designed with older users in mind
+- **Works fully offline**
 
-In the output, you'll find options to open the app in a
+## Install
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+1. Go to the [Releases page](https://github.com/trajkumart9282/medicine-reminder/releases) and download the latest `.apk` on your Android phone.
+2. Open the file and allow installs from this source if asked.
+3. If Play Protect shows a notice, choose **Install anyway**. The app is not distributed through the Play Store.
+4. Allow notifications when the app asks, so reminders can ring.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Tips for reliable reminders
 
-## Get a fresh project
+Some phones (Xiaomi, Oppo, Vivo, Samsung) stop background apps to save battery, which can delay reminders. For this app, set battery use to **No restrictions** and turn on **Autostart** if your phone has it.
 
-When you're ready, run:
+## Tech stack
+
+- React Native with Expo (Expo Router, TypeScript)
+- SQLite (`expo-sqlite`) for on-device storage
+- `expo-notifications` for local scheduled reminders
+- `expo-image-picker` and Google ML Kit text recognition for the expiry scanner
+- EAS Build for the APK
+
+## Run from source
 
 ```bash
-npm run reset-project
+git clone https://github.com/trajkumart9282/medicine-reminder.git
+cd medicine-reminder
+npm install
+npx expo start --go
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Most of the app runs in Expo Go. The expiry scanner uses native code, so it needs a development build or the release APK:
 
-### Other setup steps
+```bash
+npx eas-cli build --profile development --platform android
+npx expo start --dev-client
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Project structure
 
-## Learn more
+```
+src/
+  app/         screens (home, add, edit) and navigation
+  db/          SQLite schema and queries
+  services/    notifications and expiry scanner
+  utils/       date helpers and the expiry date parser
+  types/       shared TypeScript types
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Privacy
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+All data (medicines, schedules, dose history) is stored only on your device. The app has no accounts, no analytics, and no network features. The camera is used only to read text from a photo of your medicine pack, and the text is processed on the device.
 
-## Join the community
+## Limitations
 
-Join our community of developers creating universal apps.
+- Android only
+- Each taken dose reduces stock by 1, so count stock in tablets
+- Scanner accuracy depends on the print and lighting, so always check the detected date
+- Reminders can be delayed by aggressive battery saving (see the tips above)
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## License
+
+See the [LICENSE](LICENSE) file.
